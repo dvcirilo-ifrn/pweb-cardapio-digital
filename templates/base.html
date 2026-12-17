@@ -21,6 +21,14 @@
           </button>
           <div class="collapse navbar-collapse" id="menu-principal">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+              {% if perms.cardapio.change_pedido %}
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'dashboard:cozinha' %}">Cozinha</a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link" href="{% url 'dashboard:pedidos' %}">Pedidos</a>
+              </li>
+              {% else %}
               <li class="nav-item">
                 <a class="nav-link" href="{% url 'cardapio:index' %}">Cardápio</a>
               </li>
@@ -29,15 +37,18 @@
                 <a class="nav-link" href="{% url 'cardapio:meus-pedidos' %}">Meus pedidos</a>
               </li>
               {% endif %}
+              {% endif %}
             </ul>
 
             {% if user.is_authenticated %}
             <div class="d-flex align-items-center gap-3">
+              {% if not perms.cardapio.change_pedido %}
               <a href="{% url 'cardapio:sacola' %}" class="btn btn-outline-danger">
                 <i class="bi bi-bag"></i>
                 Sacola
                 <span class="badge text-bg-danger">{{ itens_na_sacola }}</span>
               </a>
+              {% endif %}
               <div class="dropdown">
                 <a href="#" class="link-body-emphasis text-decoration-none dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                   <i class="bi bi-person-circle"></i>

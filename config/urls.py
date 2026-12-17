@@ -12,6 +12,7 @@ from django.conf import settings
 urlpatterns = [
     path("", include("cardapio.urls")),
     path("contas/", include("contas.urls")),
+    path("dashboard/", include("dashboard.urls")),
     path("admin/", admin.site.urls),
 ]
 # serve os uploads (imagens dos produtos) durante o desenvolvimento

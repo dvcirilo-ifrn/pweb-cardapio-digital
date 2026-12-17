@@ -111,6 +111,10 @@ class Pedido(models.Model):
         return self.status in self.PROXIMO_STATUS
 
     @property
+    def nome_proximo_status(self):
+        return self.STATUS[self.PROXIMO_STATUS[self.status]]
+
+    @property
     def pode_avaliar(self):
         return self.status == self.ENTREGUE and self.nota is None
 
