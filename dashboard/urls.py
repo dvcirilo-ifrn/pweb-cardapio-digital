@@ -17,4 +17,8 @@ urlpatterns = [
     path("produtos/<int:id>/editar/", views.editar_produto, name="editar-produto"),
     path("produtos/<int:id>/disponibilidade/", views.alternar_disponibilidade, name="alternar-disponibilidade"),
     path("produtos/<int:id>/remover/", views.remover_produto, name="remover-produto"),
+    path("categorias/", views.listar_categorias, name="categorias"),
+    path("categorias/<int:id>/editar/", views.editar_categoria, name="editar-categoria"),
+    path("categorias/<int:id>/mover/<str:direcao>/", views.mover_categoria, name="mover-categoria"),
+    path("categorias/<int:id>/remover/", views.remover_categoria, name="remover-categoria"),
 ]

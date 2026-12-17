@@ -2,7 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Row, Column, Submit
-from cardapio.models import Produto, Pedido
+from cardapio.models import Categoria, Produto, Pedido
 
 
 class FiltroPedidosForm(forms.Form):
@@ -39,3 +39,9 @@ class ProdutoForm(forms.ModelForm):
         if preco <= 0:
             raise ValidationError("O preço deve ser maior que zero.")
         return preco
+
+
+class CategoriaForm(forms.ModelForm):
+    class Meta:
+        model = Categoria
+        fields = ["nome"]

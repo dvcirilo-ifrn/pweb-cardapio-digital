@@ -3,8 +3,8 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.utils import timezone
-from cardapio.models import Produto, Pedido, ItemPedido
-from .forms import FiltroPedidosForm, ProdutoForm
+from cardapio.models import Categoria, Produto, Pedido, ItemPedido
+from .forms import FiltroPedidosForm, ProdutoForm, CategoriaForm
 
 
 # ---------- Pedidos ----------
@@ -198,5 +198,80 @@ def remover_produto(request, id):
     context = {
         "objeto": produto,
         "voltar": "dashboard:produtos",
+    }
+    return render(request, "dashboard/confirmar_remocao.html", context)
+
+
+# ---------- Categorias ----------
+
+@login_required
+@permission_required("cardapio.change_categoria", raise_exception=True)
+def listar_categorias(request):
+    if request.method == "POST":
+        form = CategoriaForm(request.POST)
+        if form.is_valid():
+            categoria = form.save(commit=False)
+            # a nova categoria vai para o fim do cardápio
+            categoria.ordem = Categoria.objects.count() + 1
+            categoria.save()
+            messages.success(request, "Categoria criada com sucesso!")
+            return redirect("dashboard:categorias")
+    else:
+        form = CategoriaForm()
+    categorias = Categoria.objects.all()
+    return render(request, "dashboard/categorias.html", {"categorias": categorias, "form": form})
+
+
+@login_required
+@permission_required("cardapio.change_categoria", raise_exception=True)
+def editar_categoria(request, id):
+    categoria = get_object_or_404(Categoria, id=id)
+    if request.method == "POST":
+        form = CategoriaForm(request.POST, instance=categoria)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Categoria renomeada!")
+            return redirect("dashboard:categorias")
+    else:
+        form = CategoriaForm(instance=categoria)
+    return render(request, "dashboard/form_categoria.html", {"form": form, "categoria": categoria})
+
+
+@login_required
+@permission_required("cardapio.change_categoria", raise_exception=True)
+def mover_categoria(request, id, direcao):
+    categoria = get_object_or_404(Categoria, id=id)
+    if request.method == "POST":
+        categorias = list(Categoria.objects.all())  # já vêm ordenadas pela ordem
+        posicao = categorias.index(categoria)
+        if direcao == "subir":
+            nova_posicao = posicao - 1
+        else:
+            nova_posicao = posicao + 1
+        if 0 <= nova_posicao < len(categorias):
+            # troca a categoria de lugar com a vizinha
+            categorias[posicao] = categorias[nova_posicao]
+            categorias[nova_posicao] = categoria
+            # renumera todas as categorias na nova ordem
+            for numero, item in enumerate(categorias, start=1):
+                item.ordem = numero
+                item.save()
+    return redirect("dashboard:categorias")
+
+
+@login_required
+@permission_required("cardapio.delete_categoria", raise_exception=True)
+def remover_categoria(request, id):
+    categoria = get_object_or_404(Categoria, id=id)
+    if request.method == "POST":
+        if Produto.objects.filter(categoria=categoria).exists():
+            messages.error(request, f"A categoria {categoria.nome} tem produtos e não pode ser removida.")
+        else:
+            categoria.delete()
+            messages.success(request, "Categoria removida com sucesso!")
+        return redirect("dashboard:categorias")
+    context = {
+        "objeto": categoria,
+        "voltar": "dashboard:categorias",
     }
     return render(request, "dashboard/confirmar_remocao.html", context)
