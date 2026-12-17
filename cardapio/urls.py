@@ -7,4 +7,6 @@ from . import views
 app_name = "cardapio"
 urlpatterns = [
     path("", views.index, name="index"),
+    path("produtos/<int:id>/", views.detalhar_produto, name="detalhar-produto"),
+    path("sacola/adicionar/<int:id>/", views.adicionar_a_sacola, name="adicionar"),
 ]
