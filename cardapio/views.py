@@ -48,3 +48,55 @@ def adicionar_a_sacola(request, id):
         else:
             messages.error(request, "Quantidade inválida! Escolha de 1 a 20.")
     return redirect("cardapio:index")
+
+
+def itens_da_sacola(request):
+    """Monta a lista de itens da sacola (guardada na sessão) com os produtos do BD"""
+    sacola = request.session.get("sacola", {})
+    produtos = Produto.objects.filter(id__in=sacola.keys())
+    itens = []
+    for produto in produtos:
+        quantidade = sacola[str(produto.id)]
+        itens.append({
+            "produto": produto,
+            "quantidade": quantidade,
+            "subtotal": produto.preco * quantidade,
+        })
+    return itens
+
+
+@login_required
+def sacola(request):
+    itens = itens_da_sacola(request)
+    total = 0
+    for item in itens:
+        total += item["subtotal"]
+    context = {
+        "itens": itens,
+        "total": total,
+    }
+    return render(request, "cardapio/sacola.html", context)
+
+
+@login_required
+def alterar_quantidade(request, id):
+    if request.method == "POST":
+        form = QuantidadeForm(request.POST)
+        sacola = request.session.get("sacola", {})
+        if form.is_valid() and str(id) in sacola:
+            sacola[str(id)] = form.cleaned_data["quantidade"]
+            request.session["sacola"] = sacola
+        else:
+            messages.error(request, "Quantidade inválida! Escolha de 1 a 20.")
+    return redirect("cardapio:sacola")
+
+
+@login_required
+def remover_da_sacola(request, id):
+    if request.method == "POST":
+        sacola = request.session.get("sacola", {})
+        if str(id) in sacola:
+            del sacola[str(id)]
+            request.session["sacola"] = sacola
+            messages.success(request, "Item removido da sacola.")
+    return redirect("cardapio:sacola")
