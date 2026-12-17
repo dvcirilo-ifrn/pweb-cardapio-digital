@@ -1,7 +1,8 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from crispy_forms.helper import FormHelper
 from crispy_forms.layout import Layout, Row, Column, Submit
-from cardapio.models import Pedido
+from cardapio.models import Produto, Pedido
 
 
 class FiltroPedidosForm(forms.Form):
@@ -23,3 +24,18 @@ class FiltroPedidosForm(forms.Form):
                 Column(Submit("filtrar", "Filtrar", css_class="btn btn-danger w-100 mt-md-4"), css_class="col-md-2"),
             )
         )
+
+
+class ProdutoForm(forms.ModelForm):
+    class Meta:
+        model = Produto
+        fields = ["categoria", "nome", "descricao", "preco", "imagem", "disponivel"]
+        widgets = {
+            "descricao": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def clean_preco(self):
+        preco = self.cleaned_data["preco"]
+        if preco <= 0:
+            raise ValidationError("O preço deve ser maior que zero.")
+        return preco

@@ -3,8 +3,8 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.utils import timezone
-from cardapio.models import Pedido
-from .forms import FiltroPedidosForm
+from cardapio.models import Produto, Pedido, ItemPedido
+from .forms import FiltroPedidosForm, ProdutoForm
 
 
 # ---------- Pedidos ----------
@@ -112,3 +112,91 @@ def cancelar_pedido(request, id):
         else:
             messages.error(request, f"O pedido #{pedido.id} não pode mais ser cancelado.")
     return voltar(request, pedido)
+
+
+# ---------- Produtos ----------
+
+def mais_pedidos():
+    """Os 5 produtos com maior quantidade vendida em pedidos entregues"""
+    contagem = {}  # {produto: quantidade}
+    for item in ItemPedido.objects.filter(pedido__status=Pedido.ENTREGUE):
+        contagem[item.produto] = contagem.get(item.produto, 0) + item.quantidade
+    # ordena pela quantidade (segundo elemento de cada par), da maior para a menor
+    ranking = sorted(contagem.items(), key=lambda par: par[1], reverse=True)
+    return ranking[:5]
+
+
+@login_required
+@permission_required("cardapio.change_produto", raise_exception=True)
+def listar_produtos(request):
+    produtos = Produto.objects.all().order_by("categoria__ordem", "nome")
+    paginator = Paginator(produtos, 10)
+    numero_da_pagina = request.GET.get("p")
+    produtos_paginados = paginator.get_page(numero_da_pagina)
+    context = {
+        "produtos": produtos_paginados,
+        "mais_pedidos": mais_pedidos(),
+    }
+    return render(request, "dashboard/produtos.html", context)
+
+
+@login_required
+@permission_required("cardapio.add_produto", raise_exception=True)
+def criar_produto(request):
+    if request.method == "POST":
+        form = ProdutoForm(request.POST, request.FILES)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Produto criado com sucesso!")
+            return redirect("dashboard:produtos")
+    else:
+        form = ProdutoForm()
+    return render(request, "dashboard/form_produto.html", {"form": form})
+
+
+@login_required
+@permission_required("cardapio.change_produto", raise_exception=True)
+def editar_produto(request, id):
+    produto = get_object_or_404(Produto, id=id)
+    if request.method == "POST":
+        form = ProdutoForm(request.POST, request.FILES, instance=produto)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Produto atualizado!")
+            return redirect("dashboard:produtos")
+    else:
+        form = ProdutoForm(instance=produto)
+    return render(request, "dashboard/form_produto.html", {"form": form, "produto": produto})
+
+
+@login_required
+@permission_required("cardapio.change_produto", raise_exception=True)
+def alternar_disponibilidade(request, id):
+    produto = get_object_or_404(Produto, id=id)
+    if request.method == "POST":
+        produto.disponivel = not produto.disponivel
+        produto.save()
+        if produto.disponivel:
+            messages.success(request, f"{produto.nome} está disponível.")
+        else:
+            messages.warning(request, f"{produto.nome} está indisponível.")
+    return redirect("dashboard:produtos")
+
+
+@login_required
+@permission_required("cardapio.delete_produto", raise_exception=True)
+def remover_produto(request, id):
+    produto = get_object_or_404(Produto, id=id)
+    if request.method == "POST":
+        # produtos já pedidos não podem ser removidos (on_delete=PROTECT no item)
+        if ItemPedido.objects.filter(produto=produto).exists():
+            messages.error(request, f"{produto.nome} já foi pedido e não pode ser removido. Marque-o como indisponível.")
+        else:
+            produto.delete()
+            messages.success(request, "Produto removido com sucesso!")
+        return redirect("dashboard:produtos")
+    context = {
+        "objeto": produto,
+        "voltar": "dashboard:produtos",
+    }
+    return render(request, "dashboard/confirmar_remocao.html", context)
