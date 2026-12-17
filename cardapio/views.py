@@ -1,8 +1,9 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from .models import Categoria, Produto
-from .forms import QuantidadeForm
+from django.core.paginator import Paginator
+from .models import Categoria, Produto, Pedido, ItemPedido
+from .forms import QuantidadeForm, PedidoForm
 
 
 def index(request):
@@ -65,15 +66,58 @@ def itens_da_sacola(request):
     return itens
 
 
+def validar_sacola(request, itens):
+    """Regras de negócio para enviar o pedido. Retorna a mensagem de erro ou None"""
+    if not itens:
+        return "O pedido precisa de pelo menos um item."
+    for item in itens:
+        if not item["produto"].disponivel:
+            return f"{item['produto'].nome} está indisponível. Remova-o da sacola para continuar."
+    # cada cliente pode ter no máximo 2 pedidos em aberto
+    abertos = Pedido.objects.filter(
+        cliente=request.user,
+        status__in=[Pedido.RECEBIDO, Pedido.EM_PREPARO, Pedido.PRONTO],
+    ).count()
+    if abertos >= 2:
+        return "Você já tem 2 pedidos em aberto. Aguarde a entrega para fazer outro."
+    return None
+
+
 @login_required
 def sacola(request):
     itens = itens_da_sacola(request)
     total = 0
     for item in itens:
         total += item["subtotal"]
+
+    if request.method == "POST":
+        form = PedidoForm(request.POST)
+        if form.is_valid():
+            erro = validar_sacola(request, itens)
+            if erro:
+                messages.error(request, erro)
+            else:
+                pedido = form.save(commit=False)
+                pedido.cliente = request.user  # o dono é sempre o usuário logado
+                pedido.save()
+                for item in itens:
+                    ItemPedido.objects.create(
+                        pedido=pedido,
+                        produto=item["produto"],
+                        quantidade=item["quantidade"],
+                        # preço congelado: copiado do produto no momento do pedido
+                        preco_unitario=item["produto"].preco,
+                    )
+                # limpa a sacola
+                del request.session["sacola"]
+                return redirect("cardapio:pedido-enviado", pedido.id)
+    else:
+        form = PedidoForm()
+
     context = {
         "itens": itens,
         "total": total,
+        "form": form,
     }
     return render(request, "cardapio/sacola.html", context)
 
@@ -100,3 +144,25 @@ def remover_da_sacola(request, id):
             request.session["sacola"] = sacola
             messages.success(request, "Item removido da sacola.")
     return redirect("cardapio:sacola")
+
+
+@login_required
+def pedido_enviado(request, id):
+    pedido = get_object_or_404(Pedido, id=id, cliente=request.user)
+    return render(request, "cardapio/pedido_enviado.html", {"pedido": pedido})
+
+
+@login_required
+def meus_pedidos(request):
+    pedidos = Pedido.objects.filter(cliente=request.user).order_by("-criado_em")
+    paginator = Paginator(pedidos, 10)
+    numero_da_pagina = request.GET.get("p")  # Pega o número da página da URL
+    pedidos_paginados = paginator.get_page(numero_da_pagina)
+    return render(request, "cardapio/meus_pedidos.html", {"pedidos": pedidos_paginados})
+
+
+@login_required
+def acompanhar_pedido(request, id):
+    # o cliente só vê os próprios pedidos
+    pedido = get_object_or_404(Pedido, id=id, cliente=request.user)
+    return render(request, "cardapio/acompanhar_pedido.html", {"pedido": pedido})
