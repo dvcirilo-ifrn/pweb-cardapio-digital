@@ -32,3 +32,20 @@ class PedidoForm(forms.ModelForm):
             # pedido para retirada não tem mesa
             mesa = None
         return mesa
+
+
+class AvaliacaoForm(forms.ModelForm):
+    class Meta:
+        model = Pedido
+        fields = ["nota", "comentario"]
+        widgets = {
+            "nota": forms.RadioSelect(),
+            "comentario": forms.Textarea(attrs={"rows": 3, "placeholder": "Conte como foi o seu pedido"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # no modelo a nota é opcional (o pedido começa sem nota), mas na avaliação é obrigatória
+        self.fields["nota"].required = True
+        # remove a opção vazia ("---------") que o Django coloca em campos opcionais
+        self.fields["nota"].choices = Pedido.NOTAS.items()

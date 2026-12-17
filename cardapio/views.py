@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from .models import Categoria, Produto, Pedido, ItemPedido
-from .forms import QuantidadeForm, PedidoForm
+from .forms import QuantidadeForm, PedidoForm, AvaliacaoForm
 
 
 def index(request):
@@ -166,3 +166,58 @@ def acompanhar_pedido(request, id):
     # o cliente só vê os próprios pedidos
     pedido = get_object_or_404(Pedido, id=id, cliente=request.user)
     return render(request, "cardapio/acompanhar_pedido.html", {"pedido": pedido})
+
+
+@login_required
+def ajax_andamento_pedido(request, id):
+    """Devolve só o trecho da página com o andamento, para a atualização via AJAX"""
+    pedido = get_object_or_404(Pedido, id=id, cliente=request.user)
+    return render(request, "cardapio/partials/_andamento_pedido.html", {"pedido": pedido})
+
+
+@login_required
+def cancelar_pedido(request, id):
+    pedido = get_object_or_404(Pedido, id=id, cliente=request.user)
+    if request.method == "POST":
+        if pedido.pode_ser_cancelado_por(request.user):
+            pedido.cancelar()
+            messages.success(request, f"Pedido #{pedido.id} cancelado.")
+        else:
+            messages.error(request, "Não é possível cancelar: o preparo já começou.")
+    return redirect("cardapio:acompanhar-pedido", pedido.id)
+
+
+@login_required
+def avaliar_pedido(request, id):
+    pedido = get_object_or_404(Pedido, id=id, cliente=request.user)
+    if not pedido.pode_avaliar:
+        if pedido.nota:
+            messages.error(request, "Este pedido já foi avaliado.")
+        else:
+            messages.error(request, "Só é possível avaliar pedidos entregues.")
+        return redirect("cardapio:acompanhar-pedido", pedido.id)
+
+    if request.method == "POST":
+        form = AvaliacaoForm(request.POST, instance=pedido)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Obrigado pela avaliação!")
+            return redirect("cardapio:acompanhar-pedido", pedido.id)
+    else:
+        form = AvaliacaoForm(instance=pedido)
+    return render(request, "cardapio/avaliar_pedido.html", {"pedido": pedido, "form": form})
+
+
+@login_required
+def pedir_de_novo(request, id):
+    pedido = get_object_or_404(Pedido, id=id, cliente=request.user)
+    if request.method == "POST":
+        sacola = request.session.get("sacola", {})
+        for item in pedido.itens:
+            if item.produto.disponivel:
+                sacola[str(item.produto.id)] = item.quantidade
+            else:
+                messages.warning(request, f"{item.produto.nome} está indisponível e não foi adicionado.")
+        request.session["sacola"] = sacola
+        messages.success(request, "Itens do pedido colocados na sacola!")
+    return redirect("cardapio:sacola")

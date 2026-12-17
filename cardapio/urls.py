@@ -15,4 +15,8 @@ urlpatterns = [
     path("pedidos/", views.meus_pedidos, name="meus-pedidos"),
     path("pedidos/<int:id>/", views.acompanhar_pedido, name="acompanhar-pedido"),
     path("pedidos/<int:id>/enviado/", views.pedido_enviado, name="pedido-enviado"),
+    path("pedidos/<int:id>/andamento/", views.ajax_andamento_pedido, name="ajax-andamento-pedido"),
+    path("pedidos/<int:id>/cancelar/", views.cancelar_pedido, name="cancelar-pedido"),
+    path("pedidos/<int:id>/avaliar/", views.avaliar_pedido, name="avaliar-pedido"),
+    path("pedidos/<int:id>/pedir-de-novo/", views.pedir_de_novo, name="pedir-de-novo"),
 ]
