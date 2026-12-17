@@ -9,7 +9,7 @@
     <div class="card shadow-sm">
       <div class="card-body p-4">
         <h1 class="h3 mb-1">Avaliar pedido #{{ pedido.id }}</h1>
-        <p class="text-body-secondary">Entregue em {{ pedido.criado_em|date:"d/m/Y" }} - R$ {{ pedido.total }}</p>
+        <p class="text-body-secondary">Pedido de {{ pedido.criado_em|date:"d/m/Y" }} - R$ {{ pedido.total }}</p>
         <form method="post">
           {% csrf_token %}
           {{ form|crispy }}

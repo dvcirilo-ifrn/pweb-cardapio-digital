@@ -26,6 +26,8 @@
     {% if not produto.disponivel %}
       <div class="alert alert-secondary">Produto indisponível no momento.</div>
       <button class="btn btn-danger btn-lg" disabled>Adicionar à sacola</button>
+    {% elif perms.cardapio.change_pedido %}
+      <a href="{% url 'dashboard:editar-produto' produto.id %}" class="btn btn-outline-secondary btn-lg">Editar produto</a>
     {% elif user.is_authenticated %}
       <form action="{% url 'cardapio:adicionar' produto.id %}" method="post" class="col-sm-6">
         {% csrf_token %}

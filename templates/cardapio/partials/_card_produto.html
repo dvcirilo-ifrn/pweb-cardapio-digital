@@ -11,7 +11,7 @@
       <span class="fw-bold text-danger">R$ {{ produto.preco }}</span>
       {% if not produto.disponivel %}
       <span class="badge text-bg-secondary">Indisponível</span>
-      {% elif user.is_authenticated %}
+      {% elif user.is_authenticated and not perms.cardapio.change_pedido %}
       {# position-relative e z-2 deixam o botão acima do stretched-link #}
       <form action="{% url 'cardapio:adicionar' produto.id %}" method="post" class="position-relative z-2">
         {% csrf_token %}
